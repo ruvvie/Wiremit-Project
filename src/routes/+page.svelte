@@ -166,7 +166,7 @@
 				</p>
 				<h1 class="mt-6 font-display text-4xl leading-[1.1] font-semibold md:text-6xl">
 					Send love home,
-					<span class="block font-medium text-gold italic">across the continent.</span>
+					<span class="block font-accent text-[1.12em] leading-tight font-medium text-gold italic">across the continent.</span>
 				</h1>
 				<p class="mt-5 max-w-md text-lg text-cream/75">
 					Enter the sender and receiver, choose an amount, and get a reference you can keep.
