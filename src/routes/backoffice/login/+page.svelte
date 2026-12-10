@@ -1,7 +1,7 @@
 <script>
 	import MudclothPattern from '#lib/components/MudclothPattern.svelte';
 
-	let { form } = $props();
+	let { data, form } = $props();
 </script>
 
 <svelte:head>
@@ -23,6 +23,15 @@
 				<p class="mt-1 text-sm text-cream/70">Staff sign in to process transfers.</p>
 			</div>
 
+			{#if !data.configured}
+				<div class="space-y-4 p-8">
+					<p class="rounded-xl border border-gold/40 bg-gold/10 px-3.5 py-3 text-sm" role="status">
+						The back office is switched off on this server because staff sign-in (Supabase Auth) has not been set up.
+						See the README.
+					</p>
+					<a href="/" class="block text-center text-sm text-forest-900/60 hover:text-forest-900">← Back to the customer page</a>
+				</div>
+			{:else}
 			<form method="POST" class="space-y-4 p-8">
 				{#if form?.message}
 					<p class="rounded-xl border border-clay/30 bg-clay/10 px-3.5 py-2.5 text-sm text-clay" role="alert">
@@ -64,6 +73,7 @@
 					← Back to the customer page
 				</a>
 			</form>
+			{/if}
 		</div>
 	</main>
 </div>

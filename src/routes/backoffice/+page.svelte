@@ -5,33 +5,33 @@
 	let { data } = $props();
 
 	const tabs = [
-		{ id: 'pending', label: 'Pending' },
-		{ id: 'completed', label: 'Completed' },
-		{ id: 'failed', label: 'Failed' },
-		{ id: 'cancelled', label: 'Cancelled' },
+		{ id: 'PENDING', label: 'Pending' },
+		{ id: 'PAID', label: 'Paid' },
+		{ id: 'FAILED', label: 'Failed' },
+		{ id: 'CANCELLED', label: 'Cancelled' },
 		{ id: 'all', label: 'All' }
 	];
 
 	/** Buttons shown on a pending transfer, and how each one asks for confirmation. */
 	const actions = [
-		{ status: 'completed', label: 'Complete', style: 'bg-forest-700 text-cream hover:bg-forest-900' },
-		{ status: 'failed', label: 'Fail', style: 'border border-clay/40 text-clay hover:bg-clay/10' },
-		{ status: 'cancelled', label: 'Cancel', style: 'border border-forest-900/15 text-forest-900/70 hover:bg-forest-900/5' }
+		{ status: 'PAID', label: 'Mark paid', style: 'bg-forest-700 text-cream hover:bg-forest-900' },
+		{ status: 'FAILED', label: 'Fail', style: 'border border-clay/40 text-clay hover:bg-clay/10' },
+		{ status: 'CANCELLED', label: 'Cancel', style: 'border border-forest-900/15 text-forest-900/70 hover:bg-forest-900/5' }
 	];
 
 	/** @type {Record<string, string>} */
 	const statusStyle = {
-		pending: 'bg-gold/15 text-[#8a5f0b]',
-		completed: 'bg-forest-100 text-forest-700',
-		failed: 'bg-clay/10 text-clay',
-		cancelled: 'bg-forest-900/5 text-forest-900/60'
+		PENDING: 'bg-gold/15 text-[#8a5f0b]',
+		PAID: 'bg-forest-100 text-forest-700',
+		FAILED: 'bg-clay/10 text-clay',
+		CANCELLED: 'bg-forest-900/5 text-forest-900/60'
 	};
 
 	/** @type {any[]} */
 	let transfers = $state([]);
 	let loading = $state(true);
 	let loadError = $state('');
-	let activeTab = $state('pending');
+	let activeTab = $state('PENDING');
 	let search = $state('');
 	/** Id of the transfer being processed, so its buttons can be disabled. */
 	let busyId = $state('');
@@ -53,7 +53,7 @@
 		return transfers.filter((t) => {
 			if (activeTab !== 'all' && t.status !== activeTab) return false;
 			if (!query) return true;
-			return [t.reference, t.sender.name, t.sender.phone, t.receiver.name, t.receiver.phone]
+			return [t.reference, t.customer.name, t.customer.phone, t.recipient.name, t.recipient.phone]
 				.join(' ')
 				.toLowerCase()
 				.includes(query);
@@ -71,7 +71,7 @@
 		loading = true;
 		loadError = '';
 		try {
-			const res = await fetch('/api/transfers');
+			const res = await fetch('/backoffice/api/transfers');
 			if (res.status === 401) return toLogin();
 			if (!res.ok) throw new Error();
 			transfers = (await res.json()).transfers;
@@ -84,13 +84,13 @@
 
 	/** @param {any} transfer @param {(typeof actions)[number]} action */
 	async function process(transfer, action) {
-		const amount = money(transfer.amount, transfer.currency);
-		if (!confirm(`${action.label} ${transfer.reference} (${amount} to ${transfer.receiver.name})?`)) return;
+		const amount = money(transfer.amount);
+		if (!confirm(`${action.label} ${transfer.reference} (${amount} to ${transfer.recipient.name})?`)) return;
 
 		busyId = transfer.id;
 		notice = null;
 		try {
-			const res = await fetch(`/api/transfers/${transfer.id}`, {
+			const res = await fetch(`/backoffice/api/transfers/${transfer.id}`, {
 				method: 'PATCH',
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify({ status: action.status })
@@ -112,9 +112,9 @@
 		}
 	}
 
-	/** @param {number} amount @param {string} currency */
-	const money = (amount, currency) =>
-		new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(amount);
+	const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+	/** @param {number} amount */
+	const money = (amount) => usd.format(amount);
 
 	/** @param {string} iso */
 	const when = (iso) =>
@@ -238,9 +238,9 @@
 						<thead class="bg-forest-900/[0.03] text-xs tracking-wider text-forest-900/55 uppercase">
 							<tr>
 								<th class="px-5 py-3 font-medium">Reference</th>
-								<th class="px-5 py-3 font-medium">Sender</th>
-								<th class="px-5 py-3 font-medium">Receiver</th>
-								<th class="px-5 py-3 text-right font-medium">Amount</th>
+								<th class="px-5 py-3 font-medium">Customer</th>
+								<th class="px-5 py-3 font-medium">Recipient</th>
+								<th class="px-5 py-3 text-right font-medium">Amount / fee / total</th>
 								<th class="px-5 py-3 font-medium">Status</th>
 								<th class="px-5 py-3 text-right font-medium">Actions</th>
 							</tr>
@@ -253,19 +253,19 @@
 										<span class="mt-1 block text-xs text-forest-900/55">{when(t.createdAt)}</span>
 									</td>
 									<td class="px-5 py-4">
-										<span class="block font-medium">{t.sender.name}</span>
-										<span class="block text-xs text-forest-900/55">{t.sender.phone} · {t.sender.country}</span>
+										<span class="block font-medium">{t.customer.name}</span>
+										<span class="block text-xs text-forest-900/55">{t.customer.phone}</span>
 									</td>
 									<td class="px-5 py-4">
-										<span class="block font-medium">{t.receiver.name}</span>
-										<span class="block text-xs text-forest-900/55">{t.receiver.phone} · {t.receiver.country}</span>
-										{#if t.note}<span class="mt-1 block text-xs text-forest-900/55 italic">“{t.note}”</span>{/if}
+										<span class="block font-medium">{t.recipient.name}</span>
+										<span class="block text-xs text-forest-900/55">{t.recipient.phone} · {t.recipient.country}</span>
 									</td>
 									<td class="px-5 py-4 text-right font-display text-base font-semibold whitespace-nowrap">
-										{money(t.amount, t.currency)}
+										{money(t.amount)}
+										<span class="block font-sans text-xs font-normal text-forest-900/55">fee {money(t.fee)} · total {money(t.total)}</span>
 									</td>
 									<td class="px-5 py-4">
-										<span class="inline-block rounded-full px-2.5 py-0.5 text-xs font-medium capitalize {statusStyle[t.status]}">
+										<span class="inline-block rounded-full px-2.5 py-0.5 text-xs font-medium {statusStyle[t.status]}">
 											{t.status}
 										</span>
 										{#if t.processedAt}
@@ -273,7 +273,7 @@
 										{/if}
 									</td>
 									<td class="px-5 py-4">
-										{#if t.status === 'pending'}
+										{#if t.status === 'PENDING'}
 											<div class="flex justify-end gap-2">
 												{#each actions as action (action.status)}
 													<button

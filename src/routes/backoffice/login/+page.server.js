@@ -1,13 +1,16 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { authClient, getStaffUser, isStaff } from '#lib/server/auth.js';
+import { authClient, authConfigured, getStaffUser, isStaff } from '#lib/server/auth.js';
 
 /** Already signed in as staff? Go straight to the back office. */
 export async function load({ cookies }) {
 	if (await getStaffUser(cookies)) redirect(303, '/backoffice');
+	return { configured: authConfigured };
 }
 
 export const actions = {
 	default: async ({ request, cookies }) => {
+		if (!authConfigured) return fail(503, { email: '', message: 'Back office sign-in is not set up on this server.' });
+
 		const form = await request.formData();
 		const email = String(form.get('email') ?? '').trim();
 		const password = String(form.get('password') ?? '');
