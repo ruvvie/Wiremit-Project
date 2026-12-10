@@ -1,130 +1,178 @@
 # Wiremit Transfers
 
-A small money-transfer service for the Wiremit Graduate Trainee (Engineering) practical.
-Customers send a transfer from a simple web page. Staff sign in to a back office and process it.
+The first version of Wiremit's transfers service, for the Graduate Trainee (Engineering) practical.
+Customers send US dollars to recipients they have saved. Wiremit charges **3% of the amount, minimum USD 2.00**, and the customer pays the amount plus the fee. Amounts are **USD 10 to USD 1,000**.
+
+It is one SvelteKit app that contains the API, a web page for sending money, and a back office for staff.
 
 ## Where I focused, and why
 
 **My focus is web.** I enjoy turning an API into something a real person can use without help, so I spent most of my time on the part people actually see and touch:
 
-- **A clear, friendly transfer form.** Plain labels, a field-by-field error message next to the problem, a loading state, and a confirmation that tells the sender what happens next.
-- **Layout that works on a phone.** Many senders will be on mobile, so the "How it works" panel sits above the form and stays compact on small screens.
-- **A back office staff can use quickly.** Status tabs with counts, search by reference, name or phone, and one-click Complete / Fail / Cancel with a confirmation.
-- **Accessible, readable pages.** Labels tied to inputs, error text linked to fields, keyboard-friendly controls, and good contrast.
-- **A consistent look.** A green and gold palette with African-inspired patterns, a real photo, and a clear type hierarchy.
+- **A clear transfer form.** Choose the sender, pick a saved recipient (or add one on the spot), and see the **fee and total update as you type**, before you send. Plain labels, a message next to each problem field, a loading state, and a confirmation that says what happens next.
+- **View and cancel transfers.** Below the form, the sender's transfers are listed newest first, with status filters and a Cancel button on pending ones. It uses the same public API (`GET /customers/{id}/transfers`, `PATCH /transfers/{id}/cancel`), so a "not pending any more" `409` is shown as a plain message.
+- **The page and the API share one fee function** (`src/lib/fee.js`), so the amount a customer sees is always the amount the server charges.
+- **Layout that works on a phone.** The "How it works" panel sits above the form and stays compact on small screens.
+- **A back office staff can use quickly.** Status tabs with counts, search by reference, name or phone, and one-click Mark paid / Fail / Cancel with a confirmation.
+- **Accessible pages.** Labels tied to inputs, error text linked to fields, keyboard-friendly recipient choice, good contrast, and smooth scrolling that is switched off for people who ask for less motion.
 
-I still built the data and API layers underneath, so the pages sit on a real database and a validated API, not on mock data.
+I still did every task in the brief, so the pages sit on a real database and a tested API, not on mock data.
 
-## What it does
+## Start it (one command)
 
-**Customer page (`/`)**
-- Enter the sender (name, phone, country), the receiver, an amount, a currency and an optional note.
-- On success, the page shows a reference such as `WM-7KQ2M9XA`. The sender shares this with the receiver, who presents it when collecting the money.
-- Customers cannot see anyone's transfers, including their own after leaving the confirmation.
+You need [Docker](https://docs.docker.com/get-docker/) with Compose.
 
-**Back office (`/backoffice`)**
-- Staff sign in with Supabase Auth. Being a Supabase user is not enough: the account must also be listed in the `staff` table.
-- List and filter transfers, search, and move a pending transfer to **completed**, **failed** or **cancelled**.
-- Only pending transfers can be processed. The database records who processed each one and when.
+```sh
+docker compose up --build
+```
 
-## Tech
+Then open **http://localhost:3000**. Check the API with `curl http://localhost:3000/health`.
 
-| Part | Choice |
+This starts PostgreSQL and the app together. The database is created from `db/schema.sql` and filled from `db/sample_data.sql` the first time it starts. To wipe it and start again: `docker compose down -v`.
+
+Settings are environment variables. The defaults work as they are; to change them copy `.env.example` to `.env`. No real passwords are committed.
+
+### Without Docker
+
+You need Node.js 22.17 or newer and a PostgreSQL database.
+
+```sh
+npm install
+cp .env.example .env        # set DATABASE_URL (see below)
+psql "$DATABASE_URL" -f db/schema.sql -f db/sample_data.sql
+npm run dev                 # http://localhost:5173
+```
+
+**Using Supabase as the database:** run `db/schema.sql` and then `db/sample_data.sql` in the SQL Editor. If you ran an earlier version of the schema, run `db/reset.sql` first. Then in **Connect**, copy the **Transaction pooler** connection string into `DATABASE_URL` (fill in your database password) and set `DATABASE_SSL=true`. Use the pooler, not the "Direct connection": hosts such as Vercel cannot reach the direct one.
+
+## Run the tests
+
+The tests call the real API handlers against a real PostgreSQL database. They use `TEST_DATABASE_URL` and never touch `DATABASE_URL`, so they cannot write to a real database by accident.
+
+```sh
+docker compose up -d db     # a database with the schema and sample data
+npm install
+npm test                    # fee unit tests + API tests
+npm run test:unit           # only the fee unit tests (no database needed)
+```
+
+GitHub Actions (`.github/workflows/ci.yml`) runs the same tests on every push, against a temporary PostgreSQL, and also builds the Docker image.
+
+## The tasks
+
+| Task | Where |
 |---|---|
-| Web app and API | SvelteKit 3 (Svelte 5) |
-| Styling | Tailwind CSS 4 |
-| Database and auth | Supabase (Postgres + Supabase Auth) |
-| Hosting | Vercel |
+| 1. Database | `db/schema.sql`, `db/sample_data.sql` (4 customers, 6 recipients, 12 transfers), `db/queries.sql` |
+| 2. Fee fix | `src/lib/fee.js`, tests in `src/lib/fee.test.js` |
+| 3. API | `src/routes/` (see below), tests in `tests/api.test.js` |
+| 4. Run anywhere | `Dockerfile`, `docker-compose.yml`, `.env.example`, `.github/workflows/ci.yml` |
 
-## Run it locally
+### Task 1: the database
 
-You need Node.js 22.17 or newer and a free [Supabase](https://supabase.com) project.
+Three tables: `customers`, `recipients` (each belongs to one customer) and `transfers`. Status is one of `PENDING`, `PAID`, `FAILED`, `CANCELLED`.
 
-1. **Install dependencies**
-   ```sh
-   npm install
-   ```
-2. **Create the database.** In the Supabase dashboard open **SQL Editor** and run these files from `supabase/migrations/`, in order:
-   1. `20261210120000_create_customers_and_transfers.sql`
-   2. `20261210150000_add_staff_and_processing.sql`
-   3. `20261210170000_grant_server_access.sql`
+The rules are enforced by the database itself, not only by the API:
+- Money is `numeric(12,2)`, never a float. `total = amount + fee` is a constraint.
+- `amount` must be between 10 and 1,000, and `fee` at least 2.
+- A transfer can only go to a recipient **that belongs to the same customer**. This is a composite foreign key `(customer_id, recipient_id)`, so even a bug in the API cannot create a transfer to someone else's recipient.
+- A customer with transfers cannot be deleted. `processed_at` is set exactly when a transfer leaves `PENDING`.
 
-   Optional: run `supabase/seed.sql` for a few made-up customers and transfers.
-3. **Create a staff user.** In Supabase go to **Authentication → Users → Add user** (tick "Auto confirm"), then run this in the SQL Editor with that user's email:
-   ```sql
-   insert into public.staff (user_id)
-   select id from auth.users where email = 'staff@example.com';
-   ```
-4. **Set the environment variables.** Copy `.env.example` to `.env` and fill in the three values (Supabase dashboard → Project Settings → API):
+`db/queries.sql` has the three requested queries: (a) PENDING transfers older than 1 hour, (b) total amount and fees per customer this month, highest first, (c) customers who have never sent a transfer.
 
-   | Variable | What it is |
-   |---|---|
-   | `SUPABASE_URL` | The project URL, e.g. `https://abcdefghijklmnop.supabase.co` |
-   | `SUPABASE_SECRET_KEY` | The secret key (`sb_secret_...`). Server only. |
-   | `SUPABASE_PUBLISHABLE_KEY` | The publishable key (`sb_publishable_...`), used for staff sign-in |
+### Task 2: the fee
 
-   `.env` is git-ignored. Never commit real keys.
-5. **Start the app**
-   ```sh
-   npm run dev
-   ```
-   Open http://localhost:5173. The back office is at http://localhost:5173/backoffice.
+The colleague's function had three bugs:
+1. `amount * 0.3` charged 30%. It should be `0.03` (3%).
+2. `fee == 2` compares and throws the result away, so the minimum fee was never applied. It needs `=`.
+3. `round(fee)` rounds to whole dollars. A fee is rounded to the **cent**.
 
-If a variable is missing or wrong, the app refuses to start and says which one (see `src/env.js`).
+The new version works in whole cents (integers), so floating-point error cannot change a result, and it rounds half up: 3% of 150.50 is 4.515, which becomes 4.52. All five cases from the brief pass (10 → 2.00, 50 → 2.00, 66.67 → 2.00, 100 → 3.00, 1000 → 30.00), plus rounding, the minimum fee, string input and invalid input.
 
-## API
+### Task 3: the API
 
-| Method and path | Who | What it does |
-|---|---|---|
-| `POST /api/transfers` | Anyone | Create a transfer. Returns `201` with the transfer, or `422` with an error for each bad field. |
-| `GET /api/transfers` | Staff | List the 200 newest transfers. |
-| `GET /api/transfers/:id` | Staff | Get one transfer. |
-| `PATCH /api/transfers/:id` | Staff | Body `{ "status": "completed" \| "failed" \| "cancelled" }`. Only works on a pending transfer; otherwise `409`. |
+| Endpoint | What it does |
+|---|---|
+| `GET /health` | `{"status":"ok"}`, or `503` if the database cannot be reached. |
+| `POST /transfers` | Body `{ customerId, recipientId, amount }`. Checks the customer exists, the recipient belongs to that customer, and the amount is 10 to 1,000. Works out the fee and total, saves as `PENDING`, returns `201`. Invalid input gets `400` with a clear message. |
+| `GET /transfers/{id}` | One transfer, or `404`. |
+| `PATCH /transfers/{id}/cancel` | Cancels a `PENDING` transfer. `409` if it is not `PENDING`, `404` if it does not exist. |
+| `GET /customers/{id}/transfers` | A customer's transfers, newest first. Optional `?status=` filter (`400` for an unknown status, `404` for an unknown customer). |
 
-Staff routes return `401` without a staff sign-in.
+Extra endpoints the web page needs: `GET /customers`, `GET /customers/{id}/recipients`, `POST /customers/{id}/recipients`, and the staff-only `GET /backoffice/api/transfers` and `PATCH /backoffice/api/transfers/{id}`.
 
-**Validation** (checked on the server, so it cannot be skipped from the browser)
-- Names: 2 to 80 characters. Phone: 7 to 15 digits, optional leading `+` (spaces and dashes are removed).
-- Amount: greater than 0 and at most 10,000, rounded to 2 decimals. Currency: USD, GBP, ZAR, KES, NGN or GHS.
-- Note: up to 140 characters. Sender and receiver must be different people.
+Try it with the sample data:
 
-## Database
+```sh
+# Create a transfer: 100 USD gives a fee of 3.00 and a total of 103.00
+curl -X POST http://localhost:3000/transfers -H 'content-type: application/json' \
+  -d '{"customerId":"11111111-1111-4111-8111-111111111111","recipientId":"aaaaaaa1-aaaa-4aaa-8aaa-aaaaaaaaaaa1","amount":100}'
 
-- `customers`: anyone who sends or receives. Identified by a unique phone number.
-- `transfers`: sender, receiver, `amount` and `fee` (exact `numeric(12,2)`, never floats), `total` (calculated by the database), currency, status, reference, and who processed it and when.
-- `staff`: the accounts allowed into the back office.
-- Constraints in the database back up the API rules: positive amounts, allowed currencies and statuses, sender is not receiver, and a transfer has `processed_at` only when it is no longer pending.
+# An invalid one: below the minimum gives 400
+curl -i -X POST http://localhost:3000/transfers -H 'content-type: application/json' \
+  -d '{"customerId":"11111111-1111-4111-8111-111111111111","recipientId":"aaaaaaa1-aaaa-4aaa-8aaa-aaaaaaaaaaa1","amount":5}'
 
-## Security
+# Cancel it (use the id from the first call)
+curl -X PATCH http://localhost:3000/transfers/<id>/cancel
 
-- **Row level security is on, with no policies.** The browser's public key cannot read or write any table. Only the server, using the secret key, can.
-- **The secret key never reaches the browser.** It is only imported in server-only code, and SvelteKit blocks client imports of it.
-- **Staff access is checked on every request** in `src/hooks.server.js`, by asking Supabase Auth to verify the session and then checking the `staff` table.
-- **Two staff members cannot process the same transfer twice.** The update only matches rows that are still pending, so the second person gets a clear "already completed" message.
+# Amara's PENDING transfers, newest first
+curl "http://localhost:3000/customers/11111111-1111-4111-8111-111111111111/transfers?status=PENDING"
+```
+
+Run the three report queries:
+
+```sh
+docker compose exec db psql -U wiremit -d wiremit -f /db/queries.sql   # with Docker
+psql "$DATABASE_URL" -f db/queries.sql                                 # without Docker
+```
+
+### Demo walkthrough
+
+1. `docker compose up --build`, then open http://localhost:3000.
+2. **Create a transfer:** choose *Amara Okafor*, pick *Tendai Moyo*, type `100`. The fee shows $3.00 and the total $103.00 before sending. Send, and note the reference.
+3. **An invalid one:** type `5`. The page explains the limit and does not send. The same rule in the API: the second `curl` above returns `400`.
+4. **Cancel one:** in *Your transfers* below the form, press Cancel on the new transfer. It turns `CANCELLED`. Cancelling it again through the API returns `409`.
+5. **The queries:** run the command above. (a) shows 3 old pending transfers, (b) the totals per customer this month, (c) Chipo Ncube.
+
+### The back office (optional, needs Supabase Auth)
+
+`/backoffice` is for staff to mark `PENDING` transfers `PAID`, `FAILED` or `CANCELLED`. Staff sign in with Supabase Auth, and the account must also be listed in the `staff` table. It is only switched on when `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` are set; without them everything else still works.
+
+1. In Supabase, **Authentication → Users → Add user** (tick "Auto confirm").
+2. Add them as staff: `insert into staff (user_id) select id from auth.users where email = 'staff@example.com';`
+3. Set the two variables in `.env`.
+
+Only one of two staff members can process the same transfer: the update only matches rows that are still `PENDING`, so the second gets a clear "already paid" message.
 
 ## Assumptions
 
-The full brief was not available while I built this, so these are my own choices. Please tell me if any should change.
+The brief left some things open. These are my choices; tell me if any should change.
 
-- Customers are identified by phone number. Sending again with the same number reuses that customer and keeps the latest name and country.
-- The `fee` column exists and defaults to 0. No fee rules are applied yet.
-- Currencies, the 10,000 maximum, and the status names (pending, completed, failed, cancelled) are my choices.
-- There is no real payment or payout. "Completed" means staff have marked it so.
-- Staff accounts are created by hand in Supabase. There is no public sign-up.
+- **Money is USD only**, so there is no currency column.
+- **Fee rounding:** 3% of the amount, rounded half up to the cent, then at least 2.00. The brief's cases agree with this (66.67 × 3% = 2.0001, so 2.00).
+- **IDs are UUIDs**, not counting numbers, so one customer's records cannot be guessed by adding 1.
+- **A customer or recipient that does not exist in `POST /transfers` is a `400`** (it is invalid input in the body), not a `404`.
+- **Query (b)** counts `PENDING` and `PAID` transfers. `FAILED` and `CANCELLED` ones are left out, because the customer is not charged for them. "This month" is the current calendar month in the database's time zone.
+- **Query (c)** counts a transfer of any status as having been sent.
+- **Phone numbers** are stored without spaces or dashes, with 7 to 15 digits and an optional leading `+`.
+- **Sample data dates are relative to `now()`**, so the queries always have something to show.
+- There is **no real payment**. `PAID` means staff have marked it paid.
+- Each transfer gets a short **reference** such as `WM-7KQ2M9XA`, which the sender shares with the recipient to collect the money.
 
-## Known limitations
+## Known gaps
 
-- Saving the customers and then the transfer happens in separate steps, not one database transaction. If the transfer fails, the customer rows stay. A single database function would make it all-or-nothing.
-- A customer cannot look up a transfer by its reference.
-- There is no separate "collected" step: staff find a transfer by searching its reference in the back office, then mark it completed.
+- **The API has no sign-in.** The brief defines none. In real use every endpoint under `/customers` and `/transfers` would need to identify the caller. For the same reason `GET /customers` lists customer names publicly: the web page needs a "who is sending" list, and there is no customer login yet. Only the back office is protected.
+- Because the public API is unauthenticated, SvelteKit's built-in CSRF check is relaxed (`csrf.trustedOrigins` in `vite.config.js`), or a plain `curl -X PATCH` would be refused. The back office, which has a login cookie, has its own strict `Origin` check in `src/hooks.server.js`.
+- Saving a transfer does a few reads and then one insert, not one transaction. The database constraints catch anything that slips between them.
+- Lists are not paged (the back office shows the 200 newest transfers).
+- To connect to Supabase the app does not verify the server's certificate (`rejectUnauthorized: false`), because Supabase's certificate is not in Node's trusted list. Pinning Supabase's CA would be better.
+- The "simultaneous cancel" test is only a meaningful race on a real PostgreSQL (CI and Docker). The cancel itself is one atomic `UPDATE ... WHERE status = 'PENDING'`, so only one request can win.
 
-## Still to do
+## What I would do next
 
-> **Update this section before submitting.** Delete anything you have finished.
-
-- Automated tests for the API and validation.
-- Docker setup (`Dockerfile` and `docker-compose.yml`) and a CI pipeline.
-- The fee calculation fix from the brief.
+1. Add customer sign-in, and make every API call act on behalf of the signed-in customer, instead of choosing a sender from a list.
+2. Wrap creating a transfer in one database transaction, and add paging to the lists.
+3. Add a "collected" step so staff can look a transfer up by its reference when the recipient arrives.
+4. Add browser tests for the web page.
 
 ## Credits
 
