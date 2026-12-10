@@ -1,0 +1,19 @@
+@import 'tailwindcss';
+
+@theme {
+	--font-display: 'Fraunces', Georgia, serif;
+	--font-sans: 'Outfit', ui-sans-serif, system-ui, sans-serif;
+
+	--color-forest-950: #0b2a1c;
+	--color-forest-900: #0f3d2a;
+	--color-forest-700: #1f7a4d;
+	--color-forest-500: #2f9e64;
+	--color-forest-100: #dcefe2;
+	--color-gold: #e3a92b;
+	--color-clay: #c2592f;
+	--color-cream: #f7f1e3;
+}
+
+body {
+	background: var(--color-cream);
+}
