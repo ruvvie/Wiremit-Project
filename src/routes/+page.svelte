@@ -211,7 +211,8 @@
 						</span>
 						<h2 class="mt-5 font-display text-3xl font-semibold">Transfer created</h2>
 						<p class="mt-2 text-forest-900/60">
-							Keep this reference. Our team will now process your transfer.
+							Our team will now process your transfer. Keep this reference and share it with
+							{created.receiver.name}. They will need to present it when collecting the money.
 						</p>
 						<p
 							class="mt-6 inline-block rounded-2xl border-2 border-dashed border-gold bg-cream px-6 py-3 font-mono text-2xl font-semibold tracking-widest"
