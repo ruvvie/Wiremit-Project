@@ -18,3 +18,10 @@
 body {
 	background: var(--color-cream);
 }
+
+/* Smooth scrolling for in-page links such as "Start a transfer", unless the visitor prefers less motion. */
+@media (prefers-reduced-motion: no-preference) {
+	html {
+		scroll-behavior: smooth;
+	}
+}
