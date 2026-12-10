@@ -193,7 +193,7 @@
 		<div class="h-1 bg-gold" aria-hidden="true"></div>
 	</header>
 
-	<main class="mx-auto grid max-w-6xl items-start gap-10 px-6 py-14 lg:grid-cols-[1.15fr_1fr]">
+	<main class="mx-auto grid max-w-6xl items-start gap-6 px-4 py-8 sm:px-6 md:gap-10 md:py-14 lg:grid-cols-[1.15fr_1fr]">
 		<!-- Create transfer -->
 		<section
 			id="new-transfer"
@@ -334,22 +334,22 @@
 		</section>
 
 		<!-- How it works -->
-		<aside class="relative overflow-hidden rounded-3xl bg-forest-900 text-cream lg:sticky lg:top-8">
+		<aside class="relative order-first overflow-hidden rounded-3xl bg-forest-900 text-cream lg:sticky lg:top-8 lg:order-none">
 			<MudclothPattern class="text-cream/[0.06]" />
-			<div class="relative p-8 md:p-10">
-				<h2 class="font-display text-3xl font-semibold">How it works</h2>
-				<p class="mt-2 text-cream/70">Four simple steps from you to your loved ones.</p>
+			<div class="relative p-5 md:p-10">
+				<h2 class="font-display text-xl font-semibold md:text-3xl">How it works</h2>
+				<p class="mt-2 hidden text-cream/70 md:block">Four simple steps from you to your loved ones.</p>
 
-				<ol class="mt-8 space-y-7">
+				<ol class="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 md:mt-8 md:block md:space-y-7">
 					{#each steps as step, i (step.title)}
-						<li class="flex gap-4">
-							<span class="relative grid size-10 shrink-0 place-items-center" aria-hidden="true">
+						<li class="flex items-center gap-2 md:items-start md:gap-4">
+							<span class="relative grid size-8 shrink-0 place-items-center md:size-10" aria-hidden="true">
 								<span class="absolute inset-1 rotate-45 rounded-md {step.color}"></span>
-								<span class="relative font-display font-semibold {step.text}">{i + 1}</span>
+								<span class="relative text-sm font-display font-semibold md:text-base {step.text}">{i + 1}</span>
 							</span>
 							<span>
-								<span class="block font-medium">{step.title}</span>
-								<span class="mt-0.5 block text-sm text-cream/65">{step.body}</span>
+								<span class="block text-sm leading-snug font-medium md:text-base">{step.title}</span>
+								<span class="mt-0.5 hidden text-sm text-cream/65 md:block">{step.body}</span>
 							</span>
 						</li>
 					{/each}
