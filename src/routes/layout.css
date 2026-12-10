@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 
 @theme {
-	--font-display: 'Fraunces', Georgia, serif;
+	--font-display: 'Rethink Sans', ui-sans-serif, system-ui, sans-serif;
 	--font-sans: 'Outfit', ui-sans-serif, system-ui, sans-serif;
 
 	--color-forest-950: #0b2a1c;

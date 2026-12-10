@@ -1,7 +1,5 @@
 <script>
-	import KenteStrip from '#lib/components/KenteStrip.svelte';
 	import MudclothPattern from '#lib/components/MudclothPattern.svelte';
-	import SavannaArt from '#lib/components/SavannaArt.svelte';
 
 	const currencies = ['USD', 'GBP', 'ZAR', 'KES', 'NGN', 'GHS'];
 	const countries = [
@@ -171,7 +169,7 @@
 					<span class="block font-medium text-gold italic">across the continent.</span>
 				</h1>
 				<p class="mt-5 max-w-md text-lg text-cream/75">
-					Enter the sender and receiver, choose an amount, and track every transfer in one place.
+					Enter the sender and receiver, choose an amount, and get a reference you can keep.
 				</p>
 				<a
 					href="#new-transfer"
@@ -183,9 +181,16 @@
 					</svg>
 				</a>
 			</div>
-			<SavannaArt class="mx-auto w-full max-w-sm md:max-w-md" />
+			<img
+				src="/images/hero-sending-money.jpg"
+				alt="A smiling woman looking at her phone with her bank card in hand, about to send money"
+				width="1200"
+				height="800"
+				fetchpriority="high"
+				class="mx-auto aspect-[3/2] w-full max-w-md rounded-3xl object-cover shadow-2xl ring-4 shadow-black/30 ring-gold/60 md:max-w-lg"
+			/>
 		</div>
-		<KenteStrip />
+		<div class="h-1 bg-gold" aria-hidden="true"></div>
 	</header>
 
 	<main class="mx-auto grid max-w-6xl items-start gap-10 px-6 py-14 lg:grid-cols-[1.15fr_1fr]">
@@ -194,7 +199,7 @@
 			id="new-transfer"
 			class="relative overflow-hidden rounded-3xl bg-white shadow-xl ring-1 shadow-forest-900/10 ring-forest-900/5"
 		>
-			<KenteStrip />
+			<div class="h-1 bg-gold" aria-hidden="true"></div>
 			<div class="p-6 md:p-9">
 				{#if created}
 					<!-- Confirmation: replaces the form until the customer starts another transfer -->
@@ -350,12 +355,12 @@
 					{/each}
 				</ol>
 			</div>
-			<KenteStrip class="relative" />
+			<div class="relative h-1 bg-gold" aria-hidden="true"></div>
 		</aside>
 	</main>
 
 	<footer class="bg-forest-950 text-cream/60">
-		<KenteStrip />
+		<div class="h-1 bg-gold" aria-hidden="true"></div>
 		<div class="mx-auto flex max-w-6xl flex-wrap justify-between gap-2 px-6 py-6 text-sm">
 			<p>Wiremit demo · Transfers are stored in Supabase.</p>
 			<a href="/backoffice" class="hover:text-cream">Staff sign in →</a>

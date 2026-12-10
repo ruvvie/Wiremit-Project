@@ -1,6 +1,5 @@
 <script>
 	import { onMount } from 'svelte';
-	import KenteStrip from '#lib/components/KenteStrip.svelte';
 	import MudclothPattern from '#lib/components/MudclothPattern.svelte';
 
 	let { data } = $props();
@@ -146,7 +145,7 @@
 				</form>
 			</div>
 		</div>
-		<KenteStrip />
+		<div class="h-1 bg-gold" aria-hidden="true"></div>
 	</header>
 
 	<main class="mx-auto max-w-7xl px-6 py-10">

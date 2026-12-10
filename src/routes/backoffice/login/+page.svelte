@@ -1,5 +1,4 @@
 <script>
-	import KenteStrip from '#lib/components/KenteStrip.svelte';
 	import MudclothPattern from '#lib/components/MudclothPattern.svelte';
 
 	let { form } = $props();
@@ -11,7 +10,7 @@
 
 <div class="relative flex min-h-screen flex-col bg-forest-900 font-sans text-forest-950">
 	<MudclothPattern class="text-cream/[0.07]" />
-	<KenteStrip class="relative" />
+	<div class="relative h-1 bg-gold" aria-hidden="true"></div>
 
 	<main class="relative flex flex-1 items-center justify-center p-6">
 		<div class="w-full max-w-sm overflow-hidden rounded-3xl bg-white shadow-2xl shadow-black/30">
