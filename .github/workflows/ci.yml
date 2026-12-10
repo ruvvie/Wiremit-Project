@@ -1,0 +1,58 @@
+name: CI
+
+# Runs the tests on every push and pull request.
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: wiremit
+          POSTGRES_PASSWORD: wiremit
+          POSTGRES_DB: wiremit
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U wiremit -d wiremit"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      # A throwaway database that exists only for this run.
+      TEST_DATABASE_URL: postgresql://wiremit:wiremit@localhost:5432/wiremit
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Load the schema and sample data
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f db/schema.sql -f db/sample_data.sql
+
+      - name: Run the queries (checks queries.sql is valid)
+        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f db/queries.sql
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the Docker image
+        run: docker build -t wiremit-transfers .

@@ -1,0 +1,57 @@
+# Starts the API (and web page) together with its PostgreSQL database:
+#
+#   docker compose up --build
+#
+# Then open http://localhost:3000   (health check: http://localhost:3000/health)
+#
+# The database is created from db/schema.sql and filled from db/sample_data.sql the first time
+# it starts. To wipe it and start again:  docker compose down -v
+#
+# Settings come from environment variables. Copy .env.example to .env to change them;
+# the defaults below are for local development only.
+
+name: wiremit
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-wiremit}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-wiremit}
+      POSTGRES_DB: ${POSTGRES_DB:-wiremit}
+    volumes:
+      # Files in this folder run once, in name order, when the database is first created.
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./db/sample_data.sql:/docker-entrypoint-initdb.d/02-sample-data.sql:ro
+      # The whole db folder too, so the report queries can be run inside the container:
+      #   docker compose exec db psql -U wiremit -d wiremit -f /db/queries.sql
+      - ./db:/db:ro
+      - db-data:/var/lib/postgresql/data
+    ports:
+      # Only reachable from this computer, e.g. to run the tests against it with npm test.
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # The address people use in their browser. Without it the Node server assumes https and
+      # rejects form posts (the staff sign-in) coming from http://localhost:3000.
+      ORIGIN: ${ORIGIN:-http://localhost:3000}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-wiremit}:${POSTGRES_PASSWORD:-wiremit}@db:5432/${POSTGRES_DB:-wiremit}
+      # Optional: back office sign-in (Supabase Auth). Leave empty to switch the back office off.
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:-}
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
+
+volumes:
+  db-data:
