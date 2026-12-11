@@ -163,6 +163,7 @@ The brief left some things open. These are my choices; tell me if any should cha
 - **The API has no sign-in.** The brief defines none. In real use every endpoint under `/customers` and `/transfers` would need to identify the caller. For the same reason `GET /customers` lists customer names publicly: the web page needs a "who is sending" list, and there is no customer login yet. Only the back office is protected.
 - Because the public API is unauthenticated, SvelteKit's built-in CSRF check is relaxed (`csrf.trustedOrigins` in `vite.config.js`), or a plain `curl -X PATCH` would be refused. The back office, which has a login cookie, has its own strict `Origin` check in `src/hooks.server.js`.
 - Saving a transfer does a few reads and then one insert, not one transaction. The database constraints catch anything that slips between them.
+- **The recipient is not notified.** No email or SMS is sent. The sender shares the reference with the recipient themselves (the confirmation page says so).
 - Lists are not paged (the back office shows the 200 newest transfers).
 - To connect to Supabase the app does not verify the server's certificate (`rejectUnauthorized: false`), because Supabase's certificate is not in Node's trusted list. Pinning Supabase's CA would be better.
 - The "simultaneous cancel" test is only a meaningful race on a real PostgreSQL (CI and Docker). The cancel itself is one atomic `UPDATE ... WHERE status = 'PENDING'`, so only one request can win.
@@ -172,7 +173,8 @@ The brief left some things open. These are my choices; tell me if any should cha
 1. Add customer sign-in, and make every API call act on behalf of the signed-in customer, instead of choosing a sender from a list.
 2. Wrap creating a transfer in one database transaction, and add paging to the lists.
 3. Add a "collected" step so staff can look a transfer up by its reference when the recipient arrives.
-4. Add browser tests for the web page.
+4. Notify the recipient automatically by SMS or email when a transfer is created (with the reference and how to collect the money), and again when it is marked `PAID`.
+5. Add browser tests for the web page.
 
 ## Credits
 
